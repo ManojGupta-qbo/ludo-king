@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ludo King</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;font-family:sans-serif;background:#0d1b2e;}
+#app{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.scr{display:none;flex-direction:column;align-items:center;padding:28px 16px;gap:14px;width:100%;}
+.scr.on{display:flex;}
+.logo{font-size:48px;font-weight:700;letter-spacing:5px;color:#f1c40f;text-align:center;text-shadow:0 0 24px rgba(241,196,15,.4);}
+.sub{font-size:10px;color:#7fb3d3;letter-spacing:3px;text-transform:uppercase;margin-bottom:6px;}
+.mbtn{width:100%;max-width:280px;padding:15px 20px;border:none;border-radius:13px;font-size:17px;font-weight:700;cursor:pointer;transition:transform .1s;}
+.mbtn:active{transform:scale(.96);}
+.gbtn{background:linear-gradient(135deg,#27ae60,#1e7e40);color:#fff;box-shadow:0 4px 16px rgba(39,174,96,.4);}
+.bbtn{background:linear-gradient(135deg,#2980b9,#1a5a8a);color:#fff;box-shadow:0 4px 16px rgba(41,128,185,.4);}
+.cbtn{padding:11px 24px;border:2px solid rgba(255,255,255,.2);border-radius:11px;background:rgba(255,255,255,.07);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:all .15s;}
+.cbtn.sel{background:#f1c40f;border-color:#f1c40f;color:#000;}
+.bk{font-size:12px;color:#7fb3d3;cursor:pointer;text-decoration:underline;margin-top:4px;}
+.hint{font-size:11px;color:#7fb3d3;opacity:.7;text-align:center;}
+
+#game{display:none;flex-direction:column;align-items:center;width:100%;height:100%;padding:6px;justify-content:center;}
+#tabs{display:flex;gap:4px;width:100%;max-width:420px;margin-bottom:4px;}
+.ptab{flex:1;padding:5px 2px;border-radius:9px;border:2px solid transparent;text-align:center;background:rgba(255,255,255,.05);}
+.ptab.cur{border-width:2.5px;}
+.pn{font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pd{font-size:9px;color:rgba(255,255,255,.55);}
+#board-wrap{position:relative;}
+canvas{display:block;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.5);touch-action:none;}
+.diceBtn{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:700;cursor:pointer;transition:transform .1s,box-shadow .15s,background .15s;border:2.5px solid;}
+.diceBtn:active{transform:scale(.9);}
+#msg{font-size:12px;color:#aed6f1;text-align:center;min-height:16px;padding:3px 10px;width:100%;max-width:420px;margin-top:4px;}
+#top-bar{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;padding:4px 6px;margin-bottom:2px;}
+#turn-lbl{font-size:13px;font-weight:700;color:#fff;}
+.sm{padding:5px 12px;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:11px;cursor:pointer;}
+#wbox{display:none;flex-direction:column;align-items:center;gap:12px;padding:24px;background:#0d1b2e;border:2px solid #f1c40f;border-radius:18px;text-align:center;width:100%;max-width:280px;margin-top:8px;}
+#wbox.on{display:flex;}
+#wbox h2{font-size:24px;color:#f1c40f;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="scr on" id="s-home">
+    <div style="font-size:52px;">&#9813;</div>
+    <div class="logo">LUDO</div>
+    <div class="sub">King Edition</div>
+    <button class="mbtn gbtn" id="btn-pvp">&#x1F465; Player vs Player</button>
+    <button class="mbtn bbtn" id="btn-pvc">&#x1F916; Player vs Computer</button>
+    <div class="hint">Tap your castle's dice button to roll<br>Tap any glowing pawn to move</div>
+  </div>
+
+  <div class="scr" id="s-count">
+    <div class="logo" style="font-size:36px;">LUDO</div>
+    <div style="font-size:14px;font-weight:700;color:#aed6f1;">How many players?</div>
+    <div style="display:flex;gap:10px;" id="cnt-row">
+      <button class="cbtn sel" data-n="2">2</button>
+      <button class="cbtn" data-n="3">3</button>
+      <button class="cbtn" data-n="4">4</button>
+    </div>
+    <button class="mbtn gbtn" id="btn-start">&#x25B6; Play!</button>
+    <span class="bk" id="bk">&#x2190; Back</span>
+  </div>
+
+  <div id="game">
+    <div id="top-bar">
+      <span id="turn-lbl">—</span>
+      <button class="sm" id="btn-menu">&#x1F3E0; Menu</button>
+    </div>
+    <div id="tabs"></div>
+    <div id="board-wrap">
+      <canvas id="cv"></canvas>
+    </div>
+    <div id="msg">Roll your dice!</div>
+    <div id="wbox">
+      <div style="font-size:52px;">&#x1F3C6;</div>
+      <h2 id="wtxt">Red wins!</h2>
+      <button class="mbtn gbtn" id="btn-again">Play Again</button>
+      <button class="mbtn bbtn" id="btn-menu2" style="max-width:200px;">Menu</button>
+    </div>
+  </div>
+
+</div>
+<script>
+const PAL  = ['#e74c3c','#2980b9','#27ae60','#e67e22'];
+const LIT  = ['#fdecea','#dbeeff','#dffbf0','#fff3e0'];
+const BRT  = ['#ff8a80','#82cfff','#69f0ae','#ffcc80'];
+const NAM  = ['Red','Blue','Green','Yellow'];
+const DCH  = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+const SAFE = new Set([0,8,13,21,26,34,39,47]);
+
+const OUTER = [
+  [[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0]],
+  [[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7]],
+  [[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14]],
+  [[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7]],
+];
+const HCOL = [
+  [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+  [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+];
+const SLOTS = [
+  [[2,2],[2,3],[3,2],[3,3]],
+  [[2,11],[2,12],[3,11],[3,12]],
+  [[11,11],[11,12],[12,11],[12,12]],
+  [[11,2],[11,3],[12,2],[12,3]],
+];
+
+// Dice button placement: [top%, left%] relative to board size, for each player
+// Placed in corner of each castle (inside castle, not overlapping path)
+const DBPOS = [
+  (s)=>({top:s*0.25, left:s*0.25}),           // Red: top-left corner
+  (s)=>({top:s*0.25, left:s*14.75-s*1.5}),    // Blue: top-right corner
+  (s)=>({top:s*14.75-s*1.5, left:s*14.75-s*1.5}), // Green: bottom-right
+  (s)=>({top:s*14.75-s*1.5, left:s*0.25}),    // Yellow: bottom-left
+];
+
+// Audio
+let AC;
+try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(_){}
+function tone(f, t, d, v=0.22) {
+  if (!AC) return;
+  try {
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = t; o.frequency.value = f;
+    g.gain.setValueAtTime(v, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + d);
+    o.start(AC.currentTime); o.stop(AC.currentTime + d);
+  } catch(_) {}
+}
+const snd = {
+  click:   () => tone(600, 'sine', .09, .28),
+  dice:    () => [180,360,520,300,480,220].forEach((f,i) => setTimeout(() => tone(f,'square',.06,.32), i*42)),
+  move:    () => { tone(700,'sine',.1,.32); setTimeout(()=>tone(900,'sine',.09,.22),85); },
+  capture: () => [300,220,150].forEach((f,i) => setTimeout(()=>tone(f,'sawtooth',.13,.38),i*70)),
+  bonus:   () => [700,880,1050].forEach((f,i) => setTimeout(()=>tone(f,'sine',.18,.32),i*65)),
+  home:    () => [523,784,1047,1568].forEach((f,i) => setTimeout(()=>tone(f,'sine',.26,.3),i*110)),
+  win:     () => [523,659,784,1047,1319,1568].forEach((f,i) => setTimeout(()=>tone(f,'sine',.38,.32),i*125)),
+  nomove:  () => { tone(180,'square',.18,.3); setTimeout(()=>tone(140,'square',.18,.3),180); },
+};
+
+// State
+let mode, nP, players, cur, dval, phase, winner, selCount=2;
+let S = 28;
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let diceBtns = [];
+
+// Screen navigation
+function showScr(id) {
+  document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
+  document.getElementById('game').style.display = 'none';
+  if (id) {
+    document.getElementById(id).classList.add('on');
+  } else {
+    document.getElementById('game').style.display = 'flex';
+  }
+}
+
+document.getElementById('btn-pvp').onclick  = () => { snd.click(); mode='pvp'; showScr('s-count'); };
+document.getElementById('btn-pvc').onclick  = () => { snd.click(); mode='pvc'; startGame(2); };
+document.getElementById('bk').onclick       = () => { snd.click(); showScr('s-home'); };
+document.getElementById('btn-menu').onclick = () => { snd.click(); showScr('s-home'); };
+document.getElementById('btn-menu2').onclick= () => { snd.click(); showScr('s-home'); };
+document.getElementById('btn-again').onclick= () => { snd.click(); startGame(nP); };
+document.getElementById('btn-start').onclick= () => { snd.click(); startGame(selCount); };
+document.querySelectorAll('#cnt-row .cbtn').forEach(b => {
+  b.onclick = () => {
+    selCount = parseInt(b.dataset.n);
+    document.querySelectorAll('#cnt-row .cbtn').forEach(x => x.classList.remove('sel'));
+    b.classList.add('sel');
+  };
+});
+
+// Canvas sizing
+function sizeCanvas() {
+  const bw = document.getElementById('board-wrap');
+  const game = document.getElementById('game');
+  const avail = Math.min(
+    game.clientWidth - 12,
+    window.innerHeight - 130,
+    460
+  );
+  S = Math.floor(avail / 15);
+  cv.width = cv.height = S * 15;
+  cv.style.width = cv.style.height = (S * 15) + 'px';
+  placeDiceBtns();
+}
+window.addEventListener('resize', () => {
+  if (document.getElementById('game').style.display !== 'none') { sizeCanvas(); render(); }
+});
+
+// Dice buttons (HTML overlaid on canvas)
+function makeDiceBtns() {
+  diceBtns.forEach(b => b.remove());
+  diceBtns = [];
+  const wrap = document.getElementById('board-wrap');
+  for (let i = 0; i < nP; i++) {
+    const b = document.createElement('button');
+    b.className = 'diceBtn';
+    b.dataset.pid = i;
+    b.textContent = DCH[0];
+    b.style.color = BRT[i];
+    b.style.borderColor = PAL[i] + '99';
+    b.style.background = PAL[i] + '33';
+    b.onclick = () => { if(AC) AC.resume(); tryRoll(i); };
+    b.addEventListener('touchstart', e => {
+      e.preventDefault();
+      if(AC) AC.resume();
+      tryRoll(i);
+    }, {passive:false});
+    wrap.appendChild(b);
+    diceBtns.push(b);
+  }
+  placeDiceBtns();
+}
+
+function placeDiceBtns() {
+  const btnSz = Math.max(44, Math.round(S * 1.7));
+  const fontSize = Math.round(S * 1.15);
+  diceBtns.forEach((b, i) => {
+    const pos = DBPOS[i](S);
+    b.style.width  = btnSz + 'px';
+    b.style.height = btnSz + 'px';
+    b.style.top    = pos.top + 'px';
+    b.style.left   = pos.left + 'px';
+    b.style.fontSize = fontSize + 'px';
+    b.style.borderRadius = Math.round(btnSz * 0.22) + 'px';
+  });
+}
+
+function refreshDiceBtns() {
+  diceBtns.forEach((b, i) => {
+    const active = (i === cur && phase === 'roll' && !winner && !players[i].isAI);
+    b.disabled = !active;
+    b.style.background  = active ? PAL[i] + 'aa' : PAL[i] + '22';
+    b.style.borderColor = active ? BRT[i]         : PAL[i] + '55';
+    b.style.boxShadow   = active ? `0 0 14px ${PAL[i]}cc` : 'none';
+    b.style.transform   = active ? 'scale(1.08)' : 'scale(1)';
+  });
+}
+
+// Start game
+function startGame(n) {
+  if (AC) AC.resume();
+  nP = n; winner = null; cur = 0; dval = null; phase = 'roll';
+  players = [];
+  for (let i = 0; i < n; i++) {
+    players.push({
+      id: i,
+      name: (mode === 'pvc' && i > 0) ? 'CPU' : NAM[i],
+      isAI: (mode === 'pvc' && i > 0),
+      pawns: [{p:-1},{p:-1},{p:-1},{p:-1}]
+    });
+  }
+  showScr('');
+  sizeCanvas();
+  document.getElementById('wbox').classList.remove('on');
+  buildTabs();
+  makeDiceBtns();
+  render();
+  updateUI();
+}
+
+// Player tabs
+function buildTabs() {
+  const t = document.getElementById('tabs'); t.innerHTML = '';
+  players.forEach(pl => {
+    const d = document.createElement('div');
+    d.className = 'ptab'; d.id = 'tab' + pl.id;
+    d.style.borderColor = PAL[pl.id];
+    d.style.background  = PAL[pl.id] + '22';
+    d.innerHTML = `<div class="pn" style="color:${BRT[pl.id]}">${pl.name}</div><div class="pd">&#x25CF;&#x25CF;&#x25CF;&#x25CF;</div>`;
+    t.appendChild(d);
+  });
+}
+function updTabs() {
+  players.forEach(pl => {
+    const d = document.getElementById('tab' + pl.id); if (!d) return;
+    const done = pl.pawns.filter(p => p.p === 56).length;
+    d.querySelector('.pd').textContent = '●'.repeat(4-done) + '○'.repeat(done);
+    d.classList.toggle('cur', pl.id === cur);
+  });
+  refreshDiceBtns();
+}
+
+// Pawn pixel centre
+function pXY(pid, pi) {
+  const pw = players[pid].pawns[pi];
+  if (pw.p === 56) return null;
+  if (pw.p === -1) {
+    const [sr,sc] = SLOTS[pid][pi];
+    return { x:(sc+.5)*S, y:(sr+.5)*S };
+  }
+  if (pw.p >= 50) {
+    const [hr,hc] = HCOL[pid][pw.p-50];
+    return { x:(hc+.5)*S, y:(hr+.5)*S };
+  }
+  const [r,c] = OUTER[pid][pw.p];
+  return { x:(c+.5)*S, y:(r+.5)*S };
+}
+
+// Movable pawns
+function getMovable(pl, val) {
+  const m = [];
+  pl.pawns.forEach((pw,pi) => {
+    if (pw.p === 56) return;
+    if (pw.p === -1) { if (val === 6) m.push(pi); return; }
+    const np = pw.p + val;
+    if (pw.p < 50 && np <= 55) m.push(pi);
+    if (pw.p >= 50 && np <= 56) m.push(pi);
+  });
+  return m;
+}
+
+// Check if all movable pawns lead to same destination → auto move
+function autoMovePawn(pl, val, m) {
+  const dests = new Set();
+  m.forEach(pi => {
+    const pw = pl.pawns[pi];
+    let key;
+    if (pw.p === -1 && val === 6) { key = 'entry'; }
+    else {
+      const np = pw.p + val;
+      if (np >= 56) key = 'home';
+      else if (np >= 50) key = 'hcol' + np;
+      else { const [r,c] = OUTER[pl.id][np]; key = r+','+c; }
+    }
+    dests.add(key);
+  });
+  return dests.size === 1 ? m[0] : null;
+}
+
+// RENDER
+function render() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  drawBoard();
+  drawPawns();
+}
+
+function cellBg(r, c) {
+  if (r<6 && c<6)  return LIT[0];
+  if (r<6 && c>8)  return LIT[1];
+  if (r>8 && c>8)  return LIT[2];
+  if (r>8 && c<6)  return LIT[3];
+  if (r===7 && c>=1 && c<=5)  return PAL[0] + 'aa';
+  if (c===7 && r>=1 && r<=5)  return PAL[1] + 'aa';
+  if (r===7 && c>=9 && c<=13) return PAL[2] + 'aa';
+  if (c===7 && r>=9 && r<=13) return PAL[3] + 'aa';
+  return '#ffffff';
+}
+
+function drawBoard() {
+  ctx.fillStyle = '#d9d4c8'; ctx.fillRect(0,0,cv.width,cv.height);
+  for (let r=0; r<15; r++) for (let c=0; c<15; c++) {
+    const x=c*S, y=r*S;
+    ctx.fillStyle = cellBg(r,c); ctx.fillRect(x,y,S,S);
+    ctx.strokeStyle='#bbb5'; ctx.lineWidth=.5; ctx.strokeRect(x,y,S,S);
+  }
+  [[0,0,0],[0,9,1],[9,9,2],[9,0,3]].forEach(([sr,sc,pid]) => drawCastle(pid,sr,sc));
+  drawCenter();
+  SAFE.forEach(si => {
+    const [r,c] = OUTER[0][si];
+    drawStar((c+.5)*S, (r+.5)*S, S*.18);
+  });
+  [['>',[7,0],0],['v',[0,7],1],['<',[7,14],2],['^',[14,7],3]].forEach(([ch,[r,c],pid]) => {
+    ctx.font = `bold ${Math.round(S*.46)}px sans-serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle = PAL[pid]+'cc';
+    ctx.fillText(ch, (c+.5)*S, (r+.5)*S);
+  });
+}
+
+function drawCastle(pid, sr, sc) {
+  const x=sc*S, y=sr*S, sz=6*S;
+  ctx.fillStyle = LIT[pid]; ctx.fillRect(x,y,sz,sz);
+  ctx.strokeStyle = PAL[pid]; ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.roundRect(x+2,y+2,sz-4,sz-4,10); ctx.stroke();
+  // White inner room
+  const px=(sc+1)*S, py=(sr+1)*S, psz=4*S;
+  ctx.fillStyle='#ffffffee';
+  ctx.beginPath(); ctx.roundRect(px+3,py+3,psz-6,psz-6,7); ctx.fill();
+  // Dividing lines → 4 squares
+  ctx.strokeStyle=PAL[pid]+'55'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(px+5,py+2*S); ctx.lineTo(px+psz-5,py+2*S); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(px+2*S,py+5); ctx.lineTo(px+2*S,py+psz-5); ctx.stroke();
+  // Slot circles
+  SLOTS[pid].forEach(([slr,slc]) => {
+    const cx=(slc+.5)*S, cy=(slr+.5)*S, rr=S*.36;
+    ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2);
+    ctx.fillStyle=PAL[pid]+'22'; ctx.fill();
+    ctx.strokeStyle=PAL[pid]+'77'; ctx.lineWidth=1.2; ctx.stroke();
+  });
+}
+
+function drawCenter() {
+  const mx=7.5*S, my=7.5*S;
+  [[7,7,9,7,0],[7,7,7,9,1],[9,9,7,9,2],[9,9,9,7,3]].forEach(([r1,c1,r2,c2,pid]) => {
+    ctx.beginPath();
+    ctx.moveTo(c1*S,r1*S); ctx.lineTo(c2*S,r2*S); ctx.lineTo(mx,my);
+    ctx.closePath(); ctx.fillStyle=PAL[pid]+'cc'; ctx.fill();
+  });
+  ctx.beginPath(); ctx.arc(mx,my,S*.27,0,Math.PI*2);
+  ctx.fillStyle='#fff'; ctx.fill();
+  ctx.font=`${Math.round(S*.22)}px sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#aaa'; ctx.fillText('★',mx,my);
+}
+
+function drawStar(x, y, r) {
+  ctx.save(); ctx.translate(x,y); ctx.beginPath();
+  for (let i=0;i<5;i++) {
+    const a=-Math.PI/2+i*Math.PI*2/5, a2=a+Math.PI/5;
+    i===0?ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r):ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    ctx.lineTo(Math.cos(a2)*r*.4,Math.sin(a2)*r*.4);
+  }
+  ctx.closePath(); ctx.fillStyle='#c89010bb'; ctx.fill(); ctx.restore();
+}
+
+function drawPawns() {
+  const mov = new Set((phase==='select'&&!winner) ? getMovable(players[cur],dval) : []);
+  players.forEach(pl => {
+    pl.pawns.forEach((pw,pi) => {
+      if (pw.p === 56) return;
+      const xy = pXY(pl.id,pi); if (!xy) return;
+      const rad = S * .42;   // BIGGER pawn
+      const isM = (pl.id===cur && mov.has(pi));
+      // Glow rings for movable pawns
+      if (isM) {
+        ctx.beginPath(); ctx.arc(xy.x,xy.y,rad+6,0,Math.PI*2);
+        ctx.strokeStyle=BRT[pl.id]+'ee'; ctx.lineWidth=3.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(xy.x,xy.y,rad+11,0,Math.PI*2);
+        ctx.strokeStyle=BRT[pl.id]+'55'; ctx.lineWidth=3; ctx.stroke();
+      }
+      // Drop shadow
+      ctx.beginPath(); ctx.arc(xy.x+2,xy.y+3,rad,0,Math.PI*2);
+      ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fill();
+      // Body gradient
+      ctx.beginPath(); ctx.arc(xy.x,xy.y,rad,0,Math.PI*2);
+      const g = ctx.createRadialGradient(xy.x-rad*.3,xy.y-rad*.3,rad*.05,xy.x,xy.y,rad);
+      g.addColorStop(0, BRT[pl.id]); g.addColorStop(1, PAL[pl.id]);
+      ctx.fillStyle=g; ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2.2; ctx.stroke();
+      // Inner shine
+      ctx.beginPath(); ctx.arc(xy.x-rad*.28,xy.y-rad*.3,rad*.3,0,Math.PI*2);
+      ctx.fillStyle='rgba(255,255,255,.42)'; ctx.fill();
+      // Number
+      ctx.fillStyle='#fff';
+      ctx.font=`bold ${Math.round(S*.28)}px sans-serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(pi+1, xy.x, xy.y+1);
+    });
+  });
+}
+
+// ── GAME LOGIC ──
+
+function tryRoll(pid) {
+  if (pid !== cur || phase !== 'roll' || winner) return;
+  if (players[pid].isAI) return;
+  execRoll(false);
+}
+
+// Spacebar = current human player rolls
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (AC) AC.resume();
+    tryRoll(cur);
+  }
+});
+
+function execRoll(isAI) {
+  snd.dice();
+  dval = Math.floor(Math.random()*6)+1;
+  diceBtns[cur].textContent = DCH[dval];
+  phase = 'select';
+  const pl = players[cur];
+  const m = getMovable(pl, dval);
+
+  if (m.length === 0) {
+    document.getElementById('msg').textContent = `${pl.name} rolled ${dval} — no moves. Passing turn.`;
+    snd.nomove();
+    updTabs(); render();
+    setTimeout(nextTurn, 1100);
+    return;
+  }
+  if (dval === 6) snd.bonus();
+
+  // Auto-move if only one unique destination
+  const auto = autoMovePawn(pl, dval, m);
+  if (auto !== null) {
+    document.getElementById('msg').textContent =
+      `${pl.name} rolled ${dval}${dval===6?' — Bonus!':''}. Auto-moving pawn ${auto+1}.`;
+    updTabs(); render();
+    setTimeout(() => doMove(pl, auto, dval), 600);
+    return;
+  }
+
+  document.getElementById('msg').textContent =
+    `${pl.name} rolled ${dval}!${dval===6?' Bonus turn!':''} ${isAI?'':'Tap a glowing pawn.'}`;
+  updTabs(); render();
+  if (isAI) setTimeout(() => { if (!winner) aiPick(pl, m, dval); }, 700);
+}
+
+function doMove(pl, pi, val) {
+  const pw = pl.pawns[pi];
+  let bonus=false, msg='';
+
+  if (pw.p === -1 && val === 6) {
+    pw.p = 0; msg=`${pl.name} pawn ${pi+1} enters the board!`; bonus=true; snd.move();
+  } else {
+    pw.p += val; snd.move();
+    if (pw.p >= 56) {
+      pw.p=56; msg=`${pl.name} pawn ${pi+1} reached HOME!`; bonus=true; snd.home();
+    } else if (pw.p >= 50) {
+      msg=`${pl.name} pawn ${pi+1} on home stretch!`;
+    } else {
+      const [tr,tc] = OUTER[pl.id][pw.p]; let cap=false;
+      if (!SAFE.has(pw.p)) {
+        players.forEach(opp => {
+          if (opp.id===pl.id) return;
+          opp.pawns.forEach((op,oi) => {
+            if (op.p<0||op.p>=50) return;
+            const [or,oc]=OUTER[opp.id][op.p];
+            if (or===tr&&oc===tc) {
+              op.p=-1; cap=true; bonus=true; snd.capture();
+              msg=`${pl.name} captured ${opp.name} pawn ${oi+1}! Bonus turn!`;
+            }
+          });
+        });
+      }
+      if (!cap) msg=`${pl.name} pawn ${pi+1} moved to step ${pw.p+1}.`;
+    }
+  }
+
+  document.getElementById('msg').textContent = msg;
+  render(); checkWin();
+  if (!winner) {
+    if (val===6||bonus) {
+      phase='roll'; dval=null;
+      diceBtns[pl.id].textContent = DCH[0];
+      updateUI();
+      if (pl.isAI) setTimeout(aiTurn, 950);
+    } else {
+      nextTurn();
+    }
+  }
+}
+
+function checkWin() {
+  players.forEach(pl => {
+    if (!winner && pl.pawns.every(pw=>pw.p===56)) {
+      winner=pl; snd.win();
+      document.getElementById('wtxt').textContent = `${pl.name} wins!`;
+      document.getElementById('wbox').classList.add('on');
+    }
+  });
+}
+
+function nextTurn() {
+  diceBtns[cur].textContent = DCH[0];
+  cur=(cur+1)%nP; dval=null; phase='roll';
+  updateUI();
+  if (players[cur].isAI) setTimeout(aiTurn, 900);
+}
+
+function updateUI() {
+  if (winner) return;
+  const pl = players[cur];
+  document.getElementById('turn-lbl').textContent = `${pl.name}'s turn`;
+  document.getElementById('turn-lbl').style.color = BRT[pl.id];
+  document.getElementById('msg').textContent = `${pl.name} — tap your dice button!`;
+  updTabs(); render();
+}
+
+// AI
+function aiTurn() {
+  if (winner || !players[cur].isAI || phase!=='roll') return;
+  phase = 'ai';
+  document.getElementById('msg').textContent = `${players[cur].name} is thinking…`;
+  updTabs();
+  setTimeout(() => { if (!winner) { phase='roll'; execRoll(true); } }, 800);
+}
+
+function aiPick(pl, m, val) {
+  let pick=m[0];
+  let far=m[0]; m.forEach(pi=>{ if(pl.pawns[pi].p>pl.pawns[far].p) far=pi; });
+  const enter = m.find(pi=>pl.pawns[pi].p===-1);
+  let cap=null;
+  m.forEach(pi=>{
+    const pw=pl.pawns[pi]; if(pw.p<0) return;
+    const np=pw.p+val; if(np>=50||SAFE.has(np)) return;
+    const [tr,tc]=OUTER[pl.id][np];
+    players.forEach(opp=>{
+      if(opp.id===pl.id) return;
+      opp.pawns.forEach(op=>{
+        if(op.p<0||op.p>=50) return;
+        const [or,oc]=OUTER[opp.id][op.p];
+        if(or===tr&&oc===tc) cap=pi;
+      });
+    });
+  });
+  pick = cap!==null ? cap : (enter!==undefined ? enter : far);
+  phase='select';
+  doMove(pl, pick, val);
+}
+
+// Canvas tap/click → select pawn
+function handleInput(cx, cy) {
+  if (phase!=='select'||winner) return;
+  const pl=players[cur]; if(pl.isAI) return;
+  const rect=cv.getBoundingClientRect();
+  const sx=cv.width/rect.width, sy=cv.height/rect.height;
+  const mx=(cx-rect.left)*sx, my=(cy-rect.top)*sy;
+  const m=getMovable(pl,dval);
+  let picked=null, best=S*.75;   // generous touch radius
+  m.forEach(pi=>{
+    const xy=pXY(pl.id,pi); if(!xy) return;
+    const d=Math.hypot(mx-xy.x,my-xy.y);
+    if(d<best){best=d;picked=pi;}
+  });
+  if(picked!==null){snd.click();doMove(pl,picked,dval);}
+}
+cv.addEventListener('click', e=>handleInput(e.clientX,e.clientY));
+cv.addEventListener('touchstart', e=>{
+  e.preventDefault();
+  handleInput(e.touches[0].clientX,e.touches[0].clientY);
+},{passive:false});
+
+// Boot
+showScr('s-home');
+</script>
+</body>
+</html>
